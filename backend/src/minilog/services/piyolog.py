@@ -343,11 +343,29 @@ def parse_piyolog(source: bytes) -> ParsedPiyoLog:
     )
 
 
-def localize(value: datetime, time_zone: str) -> datetime:
+def validate_time_zone(time_zone: str) -> ZoneInfo:
     try:
-        return value.replace(tzinfo=ZoneInfo(time_zone))
-    except ZoneInfoNotFoundError as exc:
+        return ZoneInfo(time_zone)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
         raise HTTPException(status_code=422, detail="unknown_time_zone") from exc
+
+
+def localize(value: datetime, time_zone: str) -> datetime:
+    zone = validate_time_zone(time_zone)
+    candidates = []
+    for fold in (0, 1):
+        candidate = value.replace(tzinfo=zone, fold=fold)
+        round_trip = candidate.astimezone(ZoneInfo("UTC")).astimezone(zone)
+        if round_trip.replace(tzinfo=None) == value and all(
+            candidate.astimezone(ZoneInfo("UTC")) != found.astimezone(ZoneInfo("UTC"))
+            for found in candidates
+        ):
+            candidates.append(candidate)
+    if not candidates:
+        raise HTTPException(status_code=422, detail="nonexistent_source_time")
+    if len(candidates) > 1:
+        raise HTTPException(status_code=422, detail="ambiguous_source_time")
+    return candidates[0]
 
 
 def entry_to_payload(entry: ParsedEntry, baby_id: str, time_zone: str):
