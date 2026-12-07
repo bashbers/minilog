@@ -188,10 +188,10 @@ test("profile picture reconciliation retains only the selected Baby's current ve
 
   await retainCurrentProfilePictureCache("/api/v1/babies/current/profile-picture?v=2");
 
-  expect(remove).toHaveBeenCalledTimes(2);
-  expect(remove).toHaveBeenCalledWith(oldVersion);
-  expect(remove).toHaveBeenCalledWith(otherBaby);
-  expect(remove).not.toHaveBeenCalledWith(current);
+  expect(remove.mock.calls.map(([request]) => new URL(request.url).href)).toEqual([
+    oldVersion.url,
+    otherBaby.url,
+  ]);
 
   remove.mockClear();
   await retainCurrentProfilePictureCache(null);
