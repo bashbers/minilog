@@ -5,7 +5,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile, status
-from sqlalchemy import delete, select
+from sqlalchemy import select
 
 from minilog.config import Settings, get_settings
 from minilog.database import private_database_changes
@@ -152,31 +152,17 @@ async def confirm_import(
         for item in existing_records
         if item.modified_since_import
     }
-    affected_batches = {item.import_batch_id for item in existing_records if item.import_batch_id}
+    affected_batches: set[str] = set()
     changed_at = now_ms()
     for old in existing_records:
         if old.modified_since_import and not replace_modified:
             continue
+        if old.import_batch_id:
+            affected_batches.add(old.import_batch_id)
         old.deleted_at = changed_at
         old.updated_at = changed_at
         old.revision += 1
         append_change(db, old, SyncOperation.DELETE)
-    if parsed.dates:
-        db.execute(
-            delete(ImportedDailyNote).where(
-                ImportedDailyNote.baby_id == str(baby_id),
-                ImportedDailyNote.local_date >= min(parsed.dates).isoformat(),
-                ImportedDailyNote.local_date <= max(parsed.dates).isoformat(),
-            )
-        )
-    for previous_id in affected_batches:
-        previous = db.get(ImportBatch, previous_id)
-        if previous:
-            previous.status = (
-                "partially_superseded"
-                if conflicts["locally_modified"] and not replace_modified
-                else "superseded"
-            )
 
     dates = parsed.dates
     report = {
@@ -247,16 +233,48 @@ async def confirm_import(
         record.import_batch_id = batch.id
         record.import_source_line = entry.source_line
 
+    existing_note_keys = set(
+        db.execute(
+            select(ImportedDailyNote.local_date, ImportedDailyNote.body).where(
+                ImportedDailyNote.baby_id == str(baby_id)
+            )
+        ).all()
+    )
     for note in parsed.daily_notes:
+        key = (note.local_date.isoformat(), note.body)
+        if key in existing_note_keys:
+            continue
         db.add(
             ImportedDailyNote(
                 baby_id=str(baby_id),
-                local_date=note.local_date.isoformat(),
+                local_date=key[0],
                 body=note.body,
                 source_author_text=None,
                 import_batch_id=batch.id,
                 source_line=note.source_line,
             )
+        )
+        existing_note_keys.add(key)
+
+    for previous_id in affected_batches:
+        previous = db.get(ImportBatch, previous_id)
+        if previous is None:
+            continue
+        has_live_records = db.scalar(
+            select(CareRecord.id)
+            .where(
+                CareRecord.import_batch_id == previous_id,
+                CareRecord.deleted_at.is_(None),
+            )
+            .limit(1)
+        ) is not None
+        has_daily_notes = db.scalar(
+            select(ImportedDailyNote.id)
+            .where(ImportedDailyNote.import_batch_id == previous_id)
+            .limit(1)
+        ) is not None
+        previous.status = (
+            "partially_superseded" if has_live_records or has_daily_notes else "superseded"
         )
     db.commit()
     return batch_output(batch)
