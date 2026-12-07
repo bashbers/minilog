@@ -33,6 +33,7 @@ from minilog.services.piyolog import (
     localize,
     parse_piyolog,
     reconciliation_totals,
+    validate_time_zone,
 )
 
 router = APIRouter(prefix="/imports/piyolog", tags=["PiyoLog import"])
@@ -45,6 +46,14 @@ async def read_source(upload: UploadFile, settings: Settings) -> bytes:
     if not source:
         raise HTTPException(status_code=422, detail="import_is_empty")
     return source
+
+
+def preflight_source_times(parsed, time_zone: str) -> None:
+    validate_time_zone(time_zone)
+    for entry in parsed.entries:
+        localize(entry.local_at, time_zone)
+        if entry.ended_local_at is not None:
+            localize(entry.ended_local_at, time_zone)
 
 
 def import_conflicts(
@@ -120,8 +129,8 @@ async def preview_import(
 ) -> PiyoLogPreview:
     if db.get(Baby, str(baby_id)) is None:
         raise HTTPException(status_code=404, detail="baby_not_found")
-    localize(datetime.now(), source_time_zone)
     parsed = parse_piyolog(await read_source(file, get_settings()))
+    preflight_source_times(parsed, source_time_zone)
     existing = db.scalar(
         select(ImportBatch.id).where(ImportBatch.source_hash == parsed.source_hash)
     )
@@ -144,6 +153,7 @@ async def confirm_import(
         raise HTTPException(status_code=404, detail="baby_not_found")
     source = await read_source(file, get_settings())
     parsed = parse_piyolog(source)
+    preflight_source_times(parsed, source_time_zone)
     if db.scalar(select(ImportBatch.id).where(ImportBatch.source_hash == parsed.source_hash)):
         raise HTTPException(status_code=409, detail="import_already_confirmed")
     existing_records, conflicts = import_conflicts(db, str(baby_id), parsed, source_time_zone)
