@@ -7,6 +7,7 @@ install:
 verify: contract backend-test frontend-test frontend-build frontend-e2e
 
 contract:
+	set -eu; \
 	contract_dir=$$(mktemp -d); \
 	trap 'rm -rf "$$contract_dir"' EXIT; \
 	cd backend; \
