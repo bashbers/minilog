@@ -136,10 +136,13 @@ def test_owner_manages_household_and_multiple_baby_identities() -> None:
     async def scenario(client: httpx.AsyncClient) -> None:
         csrf = await setup_owner(client)
         first_baby_id = await create_baby(client, csrf)
+        current_household = await client.get("/api/v1/household")
+        assert current_household.status_code == 200, current_household.text
         household = await client.put(
             "/api/v1/household",
             headers={"X-CSRF-Token": csrf},
             json={
+                "expected_revision": current_household.json()["revision"],
                 "display_name": "Our family",
                 "time_zone": "Europe/Amsterdam",
                 "locale": "nl",
@@ -150,6 +153,7 @@ def test_owner_manages_household_and_multiple_baby_identities() -> None:
         assert household.status_code == 200, household.text
         assert household.json()["display_name"] == "Our family"
         assert household.json()["locale"] == "nl"
+        assert household.json()["revision"] > current_household.json()["revision"]
 
         updated = await client.put(
             f"/api/v1/babies/{first_baby_id}",
