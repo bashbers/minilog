@@ -191,6 +191,12 @@ def publish(*, sha: str, current_master: str, sources: dict[str, str | None],
         with open(summary_path, "a", encoding="utf-8") as summary:
             summary.write("### Docker Hub publication report\n\n")
             summary.write(f"Verified source: `{sha}`\n\n")
+            summary.write(
+                f"Eligibility: trusted `{eligibility['repository']}` `{eligibility['event']}` "
+                f"on `{eligibility['branch']}`; Verify workflow `{eligibility['workflow_path']}` "
+                f"conclusion `{eligibility['conclusion']}`; required jobs succeeded: "
+                f"{', '.join(f'`{job}`' for job in sorted(eligibility['required_jobs']))}.\n\n"
+            )
             summary.write("Planner decisions (computed from each image's latest published source):\n\n")
             for name in IMAGES:
                 summary.write(f"- {name}: {plan.get(name, 'skipped; inputs unchanged')}\n")

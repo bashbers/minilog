@@ -146,7 +146,7 @@ class PublishPlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "network error"):
             registry.manifest("latest")
 
-    def test_bootstrap_publication_captures_commands_and_smokes_both_digests(self):
+    def test_successful_publication_summary_records_trusted_workflow_eligibility(self):
         digests = {name: "sha256:" + ("1" if name == "frontend" else "2") * 64 for name in IMAGES}
         registry_state = {name: {"latest": None, "sha-tag": None} for name in IMAGES}
         calls = []
@@ -185,11 +185,21 @@ class PublishPlannerTests(unittest.TestCase):
         with patch.dict(os.environ, {"DOCKERHUB_USERNAME": "fixture", "DOCKERHUB_TOKEN": "not-logged"}):
             with tempfile.TemporaryDirectory() as temp:
                 output = os.path.join(temp, "images.tsv")
+                summary = os.path.join(temp, "summary.md")
                 report = publish(sha=self.SOURCE, current_master=self.SOURCE, sources={},
                                  registry_factory=FixtureRegistry, runner=runner,
-                                 output_path=output, eligibility=self.attrs())
+                                 summary_path=summary, output_path=output, eligibility=self.attrs())
                 with open(output, encoding="utf-8") as file:
                     rows = file.read().splitlines()
+                with open(summary, encoding="utf-8") as file:
+                    summary_text = file.read()
+        self.assertIn(
+            "Eligibility: trusted `bashbers/minilog` `push` on `master`; Verify workflow "
+            "`.github/workflows/verify.yml` conclusion `success`; required jobs succeeded:",
+            summary_text,
+        )
+        for job in sorted(self.REQUIRED):
+            self.assertIn(f"`{job}`", summary_text)
         self.assertEqual(set(report["plan"]), {"frontend", "backend"})
         self.assertEqual(len(rows), 2)
         builds = [call for call in calls if call[:3] == ["docker", "buildx", "build"]]
