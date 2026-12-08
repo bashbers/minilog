@@ -124,9 +124,11 @@ class Registry:
                         raise RuntimeError("Registry index must contain linux/amd64 only")
                 return {"digest": digest, "content_type": content_type, "platforms": platforms}
         except urllib.error.HTTPError as error:
-            if error.code == 404:
+            status = error.code
+            error.close()
+            if status == 404:
                 return None
-            raise RuntimeError(f"Registry manifest lookup failed with HTTP {error.code}") from error
+            raise RuntimeError(f"Registry manifest lookup failed with HTTP {status}") from error
         except urllib.error.URLError as error:
             raise RuntimeError("Registry manifest lookup failed due to network error") from error
 
