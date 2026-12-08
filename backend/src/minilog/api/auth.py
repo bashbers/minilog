@@ -1,6 +1,7 @@
 import json
 import logging
 from collections import defaultdict, deque
+from collections.abc import Callable
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -30,7 +31,102 @@ from minilog.security import (
 router = APIRouter(tags=["authentication"])
 SettingsDep = Annotated[Settings, Depends(get_settings_dependency)]
 logger = logging.getLogger("minilog.security")
-_failed_logins: dict[tuple[str, str], deque[int]] = defaultdict(deque)
+
+
+class LoginAttemptLimiter:
+    """Bound each login-key dimension to 4,096 in-process entries."""
+
+    def __init__(
+        self,
+        capacity_per_dimension: int = 4_096,
+        clock: Callable[[], int] = now_ms,
+    ) -> None:
+        self.capacity_per_dimension = capacity_per_dimension
+        self.clock = clock
+        self.attempts: dict[tuple[str, str], deque[int]] = defaultdict(deque)
+        self._last_seen: dict[tuple[str, str], int] = {}
+
+    def clear(self) -> None:
+        self.attempts.clear()
+        self._last_seen.clear()
+
+    def _expire(self, cutoff: int) -> None:
+        for key, attempts in tuple(self.attempts.items()):
+            while attempts and attempts[0] < cutoff:
+                attempts.popleft()
+            last_seen = self._last_seen.get(key, attempts[-1] if attempts else cutoff - 1)
+            if last_seen < cutoff:
+                del self.attempts[key]
+                self._last_seen.pop(key, None)
+            else:
+                self._last_seen[key] = last_seen
+
+    def enforce(
+        self,
+        keys: tuple[tuple[str, str], ...],
+        limit: int,
+        window_seconds: int,
+    ) -> None:
+        now = self.clock()
+        cutoff = now - window_seconds * 1000
+        self._expire(cutoff)
+        for key in keys:
+            attempts = self.attempts.get(key)
+            if attempts is not None and len(attempts) >= limit:
+                self._raise_limited(key[0])
+
+        # Check all missing dimensions before reserving either key, so capacity pressure
+        # cannot leave partial bookkeeping or displace a live protection.
+        counts = {
+            dimension: sum(existing[0] == dimension for existing in self.attempts)
+            for dimension in {key[0] for key in keys}
+        }
+        checked: set[tuple[str, str]] = set()
+        for key in keys:
+            if key in checked or key in self.attempts:
+                continue
+            checked.add(key)
+            if counts[key[0]] >= self.capacity_per_dimension:
+                self._raise_limited(key[0])
+            counts[key[0]] += 1
+        for key in keys:
+            if key not in self.attempts:
+                self.attempts[key] = deque()
+            self._last_seen[key] = now
+
+    def record_failure(self, keys: tuple[tuple[str, str], ...]) -> None:
+        now = self.clock()
+        for key in keys:
+            self.attempts[key].append(now)
+            self._last_seen[key] = now
+
+    def clear_username(self, key: tuple[str, str]) -> None:
+        self.attempts.pop(key, None)
+        self._last_seen.pop(key, None)
+
+    @staticmethod
+    def _raise_limited(dimension: str) -> None:
+        logger.warning(
+            json.dumps(
+                {
+                    "event": "authentication_rate_limited",
+                    "limit_dimension": dimension,
+                },
+                separators=(",", ":"),
+                sort_keys=True,
+            )
+        )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="try_again_later",
+        )
+
+
+_login_attempt_limiter = LoginAttemptLimiter()
+# Keep this alias for existing in-process tests and compatibility with diagnostics.
+_failed_logins = _login_attempt_limiter.attempts
+
+
 DUMMY_PASSWORD_HASH = (
     "$argon2id$v=19$m=65536,t=3,p=4$JFm8qSu2guXf6SRzIJlLig$"
     "jl7KjHlkOgNMmaEutUPd8NAQvjdsLzpio6prONHaMig"
@@ -45,26 +141,11 @@ def login_rate_keys(request: Request, username: str) -> tuple[tuple[str, str], t
 
 
 def enforce_login_rate_limit(keys: tuple[tuple[str, str], ...], settings: Settings) -> None:
-    cutoff = now_ms() - settings.login_attempt_window_seconds * 1000
-    for key in keys:
-        attempts = _failed_logins[key]
-        while attempts and attempts[0] < cutoff:
-            attempts.popleft()
-        if len(attempts) >= settings.login_attempt_limit:
-            logger.warning(
-                json.dumps(
-                    {
-                        "event": "authentication_rate_limited",
-                        "limit_dimension": key[0],
-                    },
-                    separators=(",", ":"),
-                    sort_keys=True,
-                )
-            )
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="try_again_later",
-            )
+    _login_attempt_limiter.enforce(
+        keys,
+        settings.login_attempt_limit,
+        settings.login_attempt_window_seconds,
+    )
 
 
 def set_session_cookies(
@@ -168,15 +249,13 @@ async def login(
         payload.password,
     )
     if caregiver is None or not password_matches:
-        failed_at = now_ms()
-        for key in rate_keys:
-            _failed_logins[key].append(failed_at)
+        _login_attempt_limiter.record_failure(rate_keys)
         logger.warning('{"event":"authentication_failed","reason":"invalid_credentials"}')
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid_credentials")
 
     # A valid account proves only that username. Source failures must age out naturally so an
     # attacker cannot use one known credential to reset protection for password spraying.
-    _failed_logins.pop(rate_keys[1], None)
+    _login_attempt_limiter.clear_username(rate_keys[1])
     auth_session, session_token, csrf_token = create_session(
         db, caregiver, settings, payload.device_name
     )
