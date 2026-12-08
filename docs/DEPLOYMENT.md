@@ -252,3 +252,30 @@ This does not erase copies already placed in backups, exports, filesystem snapsh
 - Browser and filesystem deletion cannot guarantee erasure from device snapshots, flash wear-leveling, or copies outside Minilog's control.
 
 The release verification matrix is maintained in [RELEASE-CHECKLIST.md](./RELEASE-CHECKLIST.md).
+
+## Docker Hub image-only deployment
+
+For hosts that should pull reviewed images rather than build locally, use `docker-compose.images.yml`. The existing `docker-compose.yml` remains the source-build development setup. The image-only file has no `build:` entries; `web` serves the UI and proxies same-origin `/api` requests to `api`, whose port 8000 is private. Both images retain the existing health checks and container hardening, and only the named `minilog-data` volume persists application data.
+
+Select a matched pair explicitly. Each image's `sha-<full-source-SHA>` tag is immutable; image builds can be independent, so the two images do not necessarily share a source SHA. Prefer digest references recorded in the successful Publish Docker Hub Actions summary for the chosen publication:
+
+```dotenv
+MINILOG_FRONTEND_IMAGE=docker.io/scraplab/minilog-frontend@sha256:<frontend-digest>
+MINILOG_BACKEND_IMAGE=docker.io/scraplab/minilog-backend@sha256:<backend-digest>
+MINILOG_PUBLIC_ORIGIN=https://minilog.example.com
+MINILOG_SECURE_COOKIES=true
+MINILOG_SETUP_TOKEN=<one-time-random-token>
+MINILOG_PORT=8080
+```
+
+A corresponding immutable tag may be selected as `docker.io/scraplab/minilog-frontend:sha-<full-source-SHA>` and backend equivalent. Do not select `latest` for a reproducible installation. Keep `.env` mode `0600`, configure the exact public origin, generate a one-time setup token, then install and check health:
+
+```sh
+chmod 600 .env
+docker compose -f docker-compose.images.yml config --quiet
+docker compose -f docker-compose.images.yml pull
+docker compose -f docker-compose.images.yml up -d
+docker compose -f docker-compose.images.yml ps
+```
+
+Complete first-owner setup and remove the token from `.env`, then recreate services. For upgrades, read the release notes and backup/verify the database first; change both image references together to the selected frontend/backend digest pair, then run `pull`, `up -d`, and `ps` with the same compose file. Wait for healthy status and verify the configured origin using the operational checks above. Database migrations may advance the schema; a previous image may not support a database already migrated by a newer backend. Before rollback, use the application's documented restore workflow and verified backup to restore a compatible schema, then pin the previous matching image digest pair. Never delete the named volume during upgrade or rollback: do not use `down --volumes`.
