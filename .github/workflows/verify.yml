@@ -110,7 +110,7 @@ jobs:
               web_id=$(docker compose ps -q web) &&
               [ -n "$api_id" ] && [ -n "$web_id" ] &&
               [ "$(docker inspect --format="{{.State.Health.Status}}" "$api_id")" = healthy ] &&
-              [ "$(docker inspect --format="{{.State.Health.Status}}" "$web_id")" = healthy
+              [ "$(docker inspect --format="{{.State.Health.Status}}" "$web_id")" = healthy ]
             do
               sleep 2
             done
