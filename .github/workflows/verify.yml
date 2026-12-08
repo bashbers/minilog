@@ -78,6 +78,8 @@ jobs:
   frontend-e2e:
     name: Mocked Chromium end-to-end
     runs-on: ubuntu-24.04
+    env:
+      MINILOG_USE_RUNNER_CHROME: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -85,8 +87,6 @@ jobs:
           node-version: "22.13"
       - name: Install frontend dependencies
         run: npm exec --yes --package=pnpm@11.19.0 -- pnpm --dir frontend install --frozen-lockfile
-      - name: Install Chromium and Linux dependencies
-        run: npm exec --yes --package=pnpm@11.19.0 -- pnpm --dir frontend exec playwright install --with-deps chromium
       - name: Run mocked Chromium end-to-end tests
         run: npm exec --yes --package=pnpm@11.19.0 -- sh -c 'make frontend-e2e'
 
