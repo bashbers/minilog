@@ -253,6 +253,17 @@ class PublishPlannerTests(unittest.TestCase):
         self.assertFalse(any(call[:3] == ["docker", "buildx", "build"] for call in calls))
         self.assertTrue(any(f"docker.io/scraplab/minilog-frontend@{digest}" in call for call in calls))
 
+    def test_workflow_invokes_image_smoke_script_through_bash(self):
+        import pathlib
+        import re
+        workflow = (pathlib.Path(__file__).parents[1] / ".github" / "workflows" /
+                    "publish-dockerhub.yml").read_text(encoding="utf-8")
+        command = re.search(
+            r"(?m)^\s+run: (.*smoke_images\.sh /tmp/published-images\.tsv)$", workflow
+        )
+        self.assertIsNotNone(command, "workflow must retain the published-image smoke step")
+        self.assertEqual(command.group(1), "bash scripts/smoke_images.sh /tmp/published-images.tsv")
+
     def test_failed_image_smoke_logs_and_always_removes_disposable_volume(self):
         import pathlib
         script = pathlib.Path(__file__).parents[1] / "scripts" / "smoke_images.sh"
