@@ -104,4 +104,4 @@ jobs:
             --conclusion "$SOURCE_CONCLUSION" --workflow-path "$SOURCE_WORKFLOW_PATH" \
             --successful-jobs "$SOURCE_JOBS"
       - name: Smoke exact registry images by digest and always clean up
-        run: scripts/smoke_images.sh /tmp/published-images.tsv
+        run: bash scripts/smoke_images.sh /tmp/published-images.tsv
