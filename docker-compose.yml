@@ -1,6 +1,7 @@
 services:
   api:
-    image: scraplab/minilog-backend:${MINILOG_BACKEND_IMAGE_TAG:-latest}
+    build:
+      context: ./backend
     environment:
       MINILOG_DATABASE_URL: sqlite:////data/minilog.db
       MINILOG_PUBLIC_ORIGIN: ${MINILOG_PUBLIC_ORIGIN:-http://localhost:8080}
@@ -27,7 +28,8 @@ services:
       - ALL
 
   web:
-    image: scraplab/minilog-frontend:${MINILOG_FRONTEND_IMAGE_TAG:-latest}
+    build:
+      context: ./frontend
     depends_on:
       api:
         condition: service_healthy
