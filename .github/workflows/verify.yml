@@ -1,0 +1,136 @@
+name: Verify
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    name: API contract
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.13"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+      - name: Install project and pinned pnpm
+        run: |
+          uv venv --python 3.13 .venv
+          uv pip install --python .venv/bin/python -e './backend[dev]'
+          npm exec --yes --package=pnpm@11.19.0 -- pnpm --dir frontend install --frozen-lockfile
+      - name: Check generated API contract
+        run: make contract
+
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+      - name: Install backend development dependencies
+        run: |
+          uv venv --python 3.13 .venv
+          uv pip install --python .venv/bin/python -e './backend[dev]'
+      - name: Run backend lint and tests
+        run: make backend-test
+
+  frontend-unit:
+    name: Frontend unit tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.13"
+      - name: Install frontend dependencies
+        run: npm exec --yes --package=pnpm@11.19.0 -- pnpm --dir frontend install --frozen-lockfile
+      - name: Run frontend unit tests
+        run: npm exec --yes --package=pnpm@11.19.0 -- sh -c 'make frontend-test'
+
+  frontend-build:
+    name: Frontend typecheck and build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.13"
+      - name: Install frontend dependencies
+        run: npm exec --yes --package=pnpm@11.19.0 -- pnpm --dir frontend install --frozen-lockfile
+      - name: Run typecheck and build target
+        run: npm exec --yes --package=pnpm@11.19.0 -- sh -c 'make frontend-build'
+      - name: Run production build independently
+        if: always()
+        run: npm exec --yes --package=pnpm@11.19.0 -- pnpm --dir frontend build
+
+  frontend-e2e:
+    name: Mocked Chromium end-to-end
+    runs-on: ubuntu-24.04
+    env:
+      MINILOG_USE_RUNNER_CHROME: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.13"
+      - name: Install frontend dependencies
+        run: npm exec --yes --package=pnpm@11.19.0 -- pnpm --dir frontend install --frozen-lockfile
+      - name: Run mocked Chromium end-to-end tests
+        run: npm exec --yes --package=pnpm@11.19.0 -- sh -c 'make frontend-e2e'
+
+  docker-compose-smoke:
+    name: Docker Compose smoke
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build backend image (api)
+        run: docker compose build api
+      - name: Build frontend image (web)
+        run: docker compose build web
+      - name: Start services and wait for healthchecks
+        run: |
+          docker compose up --detach --no-build --pull never
+          timeout 120s bash -c '
+            until
+              api_id=$(docker compose ps -q api) &&
+              web_id=$(docker compose ps -q web) &&
+              [ -n "$api_id" ] && [ -n "$web_id" ] &&
+              [ "$(docker inspect --format="{{.State.Health.Status}}" "$api_id")" = healthy ] &&
+              [ "$(docker inspect --format="{{.State.Health.Status}}" "$web_id")" = healthy ]
+            do
+              sleep 2
+            done
+          '
+      - name: Run Compose smoke checks
+        run: frontend/scripts/compose-smoke.sh
+      - name: Print service logs on failure
+        if: failure()
+        run: docker compose logs --no-color || true
+      - name: Remove Compose stack and disposable volumes
+        if: always()
+        run: docker compose down --volumes --remove-orphans
+
+  docker-publish-planner:
+    name: Docker publish planner tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Run credential-free publication-control fixtures
+        run: python -m unittest tests.test_docker_publish -v

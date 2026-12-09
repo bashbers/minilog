@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
+import { getE2EPort } from "./e2e-port.mjs";
 
 const root = resolve("dist");
 const types = new Map([
@@ -11,6 +12,7 @@ const types = new Map([
   [".webmanifest", "application/manifest+json"],
 ]);
 const servedPictures = new Set();
+const port = getE2EPort();
 
 createServer(async (request, response) => {
   const requestUrl = new URL(request.url ?? "/", "http://127.0.0.1");
@@ -44,4 +46,4 @@ createServer(async (request, response) => {
     response.writeHead(200, { "Content-Type": "text/html" });
     response.end(body);
   }
-}).listen(4173, "127.0.0.1");
+}).listen(port, "127.0.0.1");

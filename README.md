@@ -44,12 +44,12 @@ Minilog deliberately does not provision DNS, certificates, port forwarding, host
 
 ## Local development
 
-Use Python 3.12 or 3.13 and Node.js 22+ with Corepack/pnpm:
+Use Python 3.12 or 3.13 and Node.js 22.13+ with Corepack. `frontend/package.json` pins pnpm 11.19.0; use Corepack so the project-pinned version is selected, and keep installs lockfile-frozen. If Corepack and pnpm are not on `PATH`, bootstrap the pinned pnpm with npm exec:
 
 ```sh
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -e './backend[dev]'
-corepack pnpm --dir frontend install --frozen-lockfile
+npm exec --yes --package=pnpm@11.19.0 -- pnpm --dir frontend install --frozen-lockfile
 MINILOG_DATABASE_URL=sqlite:///./data/minilog.db .venv/bin/alembic -c backend/alembic.ini upgrade head
 ```
 
@@ -66,6 +66,14 @@ VITE_API_TARGET=http://localhost:8000 corepack pnpm dev
 ```
 
 Verify the repository with `make verify`. Regenerate the checked-in API contract after backend schema changes with `make openapi`, followed by `pnpm --dir frontend generate:api`.
+
+### Frontend end-to-end tests
+
+`make frontend-e2e` (or `corepack pnpm --dir frontend test:e2e`) builds the production frontend and runs the API-mocked Playwright suite in the `mobile-chromium` and `desktop-chromium` projects by default. Without Corepack/pnpm on `PATH`, run `npm exec --yes --package=pnpm@11.19.0 -- make frontend-e2e`. Playwright's configured `webServer` starts the loopback Node fixture server and stops it after the run; an already-running server is never reused. No Docker, Podman, backend service, or manual browser startup is used.
+
+The browser version comes from the lockfile-pinned `@playwright/test` package. On first run, Playwright downloads its matching Chromium build into `${PLAYWRIGHT_BROWSERS_PATH}` or, by default, `${XDG_CACHE_HOME:-$HOME/.cache}/ms-playwright`; later runs verify/reuse that cache. Set `PLAYWRIGHT_BROWSERS_PATH` to an explicit writable cache when needed. These downloads require network access and enough disk space. Linux must also provide the shared libraries required by Playwright Chromium; browser launch errors list missing libraries. Diagnose them from that error and install the specific distro libraries through the normal approved platform provisioning process—`playwright install-deps` is not part of this non-root runner.
+
+Ordinary Playwright test arguments can be forwarded, for example `corepack pnpm --dir frontend test:e2e -- --grep "offline"`. `E2E_PORT=NNNN` changes the fixture server and Playwright URL together when running concurrent worktrees; it must be a non-empty decimal TCP port from 1 through 65535, defaults to 4173 when unset, and fails rather than attaching to an occupied port. Set `E2E_FULL_MATRIX=1` to opt in to all configured projects (mobile WebKit, desktop Firefox, and both Chromium projects); the default Chromium path is the verified path, while the full matrix additionally downloads the pinned Firefox and WebKit browsers and requires their respective platform libraries.
 
 ## Migration, export, and recovery
 

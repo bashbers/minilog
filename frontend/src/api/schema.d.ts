@@ -604,7 +604,10 @@ export interface components {
             baby_id: string;
             /** Source Time Zone */
             source_time_zone: string;
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
             /**
              * Retain Source
@@ -626,12 +629,18 @@ export interface components {
             baby_id: string;
             /** Source Time Zone */
             source_time_zone: string;
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** Body_set_profile_picture_api_v1_babies__baby_id__profile_picture_put */
         Body_set_profile_picture_api_v1_babies__baby_id__profile_picture_put: {
-            /** Image */
+            /**
+             * Image
+             * Format: binary
+             */
             image: string;
         };
         /** BottleFeedingCreate */
@@ -996,6 +1005,11 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HouseholdConflictResponse */
+        HouseholdConflictResponse: {
+            /** Detail */
+            detail: components["schemas"]["HouseholdStaleRevisionDetail"] | string;
+        };
         /** HouseholdDeleteRequest */
         HouseholdDeleteRequest: {
             /** Confirmation */
@@ -1016,9 +1030,23 @@ export interface components {
             locale: string;
             clock_format: components["schemas"]["ClockFormat"];
             measurement_system: components["schemas"]["MeasurementSystem"];
+            /** Revision */
+            revision: number;
+        };
+        /** HouseholdStaleRevisionDetail */
+        HouseholdStaleRevisionDetail: {
+            /**
+             * Code
+             * @default stale_revision
+             * @constant
+             */
+            code: "stale_revision";
+            current: components["schemas"]["HouseholdOut"];
         };
         /** HouseholdUpdate */
         HouseholdUpdate: {
+            /** Expected Revision */
+            expected_revision: number;
             /** Display Name */
             display_name: string;
             /** Time Zone */
@@ -2142,6 +2170,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HouseholdOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdConflictResponse"];
                 };
             };
             /** @description Validation Error */

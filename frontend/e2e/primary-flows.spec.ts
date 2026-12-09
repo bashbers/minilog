@@ -202,11 +202,12 @@ async function mockApi(page: Page) {
   });
 }
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, testInfo) => {
   unexpectedNetwork = [];
+  const fixtureOrigin = new URL(String(testInfo.project.use.baseURL)).origin;
   const observeUrl = (rawUrl: string) => {
     const url = new URL(rawUrl);
-    const localRuntime = url.hostname === "127.0.0.1" && url.port === "4173";
+    const localRuntime = url.origin === fixtureOrigin;
     if (["http:", "https:", "ws:", "wss:"].includes(url.protocol) && !localRuntime) {
       unexpectedNetwork.push(url.origin);
     }
