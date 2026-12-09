@@ -1,12 +1,12 @@
 # Deployment contract
 
-This document is the operator runbook for the source-distributed Minilog release.
+This document covers both deployment paths: the checked-out source-build `docker-compose.yml` and the published-image-only server deployment using `docker-compose.images.yml`. The latter performs no local builds; see [Docker Hub image-only deployment](#docker-hub-image-only-deployment).
 
 ## Prerequisites and installation
 
 Use a Linux host with either Docker Engine plus Compose v2 or Podman plus a Compose provider. The host filesystem holding the named volume must support normal SQLite file locks; do not place it on NFS, SMB, or another network filesystem.
 
-From a checked-out Minilog release:
+From a checked-out Minilog release, prepare the private configuration and generate a one-time setup token:
 
 ```sh
 cp .env.example .env
@@ -14,20 +14,14 @@ chmod 600 .env
 openssl rand -base64 32
 ```
 
-Put the generated value in `.env` as `MINILOG_SETUP_TOKEN`. Set `MINILOG_PUBLIC_ORIGIN` to the exact origin caregivers will open, including a non-default port, and set the Household time zone. Then build and start both services:
+Put the generated value in `.env` as `MINILOG_SETUP_TOKEN`. Set `MINILOG_PUBLIC_ORIGIN` to the exact origin caregivers will open, including a non-default port, and set the Household time zone. The default `docker-compose.yml` builds from this checkout; start it with:
 
 ```sh
-docker compose up --build -d
+docker compose up -d --build
 docker compose ps
 ```
 
-Podman users substitute `podman compose` in this entire guide. Wait for both services to report healthy, then open the configured origin. On the first screen, enter the setup token and create the Owner. Immediately clear `MINILOG_SETUP_TOKEN` in `.env` and recreate both services:
-
-```sh
-docker compose up -d --force-recreate api web
-```
-
-The token is not logged or persisted by Minilog. Keep `.env` out of backups that are shared with others. Do not expose an unclaimed installation to the internet.
+For deployment using the published Docker Hub images without local builds, use the separate [`docker-compose.images.yml` procedure](#docker-hub-image-only-deployment) instead. That file requires the explicit `MINILOG_BACKEND_IMAGE` and `MINILOG_FRONTEND_IMAGE` selectors. `MINILOG_BACKEND_IMAGE_TAG` and `MINILOG_FRONTEND_IMAGE_TAG` are not read by either Compose file and do not select these images.
 
 ## Compose services
 
@@ -192,18 +186,17 @@ Images are built from the reviewed source checkout; automatic unattended applica
 
 Migration failure restores the verified snapshot and keeps the API in maintenance mode so the restart policy cannot repeat the migration or create unbounded snapshots. It logs only a sanitized exception class and an operator-action marker. A failed first migration removes its incomplete database. The frontend polls the compatibility endpoint and shows maintenance or version-mismatch state rather than running against an incompatible contract.
 
-For the source-distributed release, upgrade from a clean checkout while preserving the existing `.env` and named volume:
+For a published-image deployment, upgrade with the image-only Compose file, preserving the existing `.env`, Compose project name, and named `minilog-data` volume:
 
 ```sh
-docker compose exec api minilog-backup
-git fetch --tags
-git checkout <reviewed-release-tag>
-docker compose build
-docker compose up -d
-docker compose ps
+docker compose -f docker-compose.images.yml exec api minilog-backup
+# Set both image references in .env to the matching published digest pair.
+docker compose -f docker-compose.images.yml pull
+docker compose -f docker-compose.images.yml up -d
+docker compose -f docker-compose.images.yml ps
 ```
 
-Read the release notes before choosing the tag. Do not run `docker compose down --volumes` during an upgrade. Startup takes and verifies an additional pre-migration snapshot automatically whenever the schema revision changes. If the API fails to become healthy, it remains in maintenance without retrying the migration. Run `docker compose stop api`, inspect the sanitized lifecycle log, and follow the offline restore procedure above.
+Keep using the same `.env` and Compose project for every pull/restart upgrade; do not replace or remove `.env`, and never run `down --volumes` on this deployment. Read the release notes before choosing image references. The publisher tags each published image with `sha-<full-source-SHA>` (the full 40-character lowercase commit SHA); the backend and frontend tags may identify different source commits because they are built independently. The successful Publish Docker Hub Actions summary records verified image digests, which are preferred for reproducible selection. Startup takes and verifies an additional pre-migration snapshot automatically whenever the schema revision changes. If the API fails to become healthy, it remains in maintenance without retrying the migration. Run `docker compose -f docker-compose.images.yml stop api`, inspect the sanitized lifecycle log, and follow the offline restore procedure above.
 
 ## Recovery and lockout
 

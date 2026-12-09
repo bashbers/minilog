@@ -20,11 +20,13 @@ cp .env.example .env
 openssl rand -base64 32
 ```
 
-Put the generated value in `.env` as `MINILOG_SETUP_TOKEN`, then run:
+Put the generated value in `.env` as `MINILOG_SETUP_TOKEN`. The default `docker-compose.yml` builds the backend and frontend from this checkout. Pull and start the source-build stack:
 
 ```sh
-docker compose up --build -d
+docker compose up -d --build
 ```
+
+For a server that should use published images without local builds, follow the [image-only deployment instructions](./docs/DEPLOYMENT.md#docker-hub-image-only-deployment), which use `docker compose -f docker-compose.images.yml` and explicit backend/frontend image references.
 
 Open `http://localhost:8080`, enter the setup token, and create the first Owner. The SQLite database and application-managed recovery artifacts live only in the `minilog-data` volume.
 
@@ -91,6 +93,7 @@ There are no ads, analytics, telemetry, remote fonts, CDN assets, vendor account
 - [Concrete data model](./docs/DATA-MODEL.md)
 - [Security and privacy model](./docs/SECURITY.md)
 - [Deployment and recovery](./docs/DEPLOYMENT.md)
+- [Repository delivery checklist](./docs/DELIVERY.md)
 - [Implementation plan](./docs/IMPLEMENTATION-PLAN.md)
 - [Nice-to-have backlog](./docs/NICE-TO-HAVE.md)
 - [Domain language](./CONTEXT.md)

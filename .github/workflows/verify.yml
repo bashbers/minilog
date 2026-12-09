@@ -133,4 +133,4 @@ jobs:
         with:
           python-version: "3.13"
       - name: Run credential-free publication-control fixtures
-        run: python -m unittest tests.test_docker_publish -v
+        run: python -m unittest tests.test_docker_publish tests.test_deployment_docs -v
