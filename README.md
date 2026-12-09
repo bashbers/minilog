@@ -20,10 +20,11 @@ cp .env.example .env
 openssl rand -base64 32
 ```
 
-Put the generated value in `.env` as `MINILOG_SETUP_TOKEN`, then run:
+Put the generated value in `.env` as `MINILOG_SETUP_TOKEN`. The Compose file pulls `scraplab/minilog-backend` and `scraplab/minilog-frontend`; image tags default to `latest` and can be pinned independently with `MINILOG_BACKEND_IMAGE_TAG` and `MINILOG_FRONTEND_IMAGE_TAG` in `.env`. Then pull and start the stack:
 
 ```sh
-docker compose up --build -d
+docker compose pull
+docker compose up -d
 ```
 
 Open `http://localhost:8080`, enter the setup token, and create the first Owner. The SQLite database and application-managed recovery artifacts live only in the `minilog-data` volume.

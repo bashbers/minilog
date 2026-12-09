@@ -6,7 +6,7 @@ This document is the operator runbook for the source-distributed Minilog release
 
 Use a Linux host with either Docker Engine plus Compose v2 or Podman plus a Compose provider. The host filesystem holding the named volume must support normal SQLite file locks; do not place it on NFS, SMB, or another network filesystem.
 
-From a checked-out Minilog release:
+From a checked-out Minilog release, prepare the private configuration and generate a one-time setup token:
 
 ```sh
 cp .env.example .env
@@ -14,10 +14,11 @@ chmod 600 .env
 openssl rand -base64 32
 ```
 
-Put the generated value in `.env` as `MINILOG_SETUP_TOKEN`. Set `MINILOG_PUBLIC_ORIGIN` to the exact origin caregivers will open, including a non-default port, and set the Household time zone. Then build and start both services:
+Put the generated value in `.env` as `MINILOG_SETUP_TOKEN`. Set `MINILOG_PUBLIC_ORIGIN` to the exact origin caregivers will open, including a non-default port, and set the Household time zone. Published images default to the `latest` tag; set `MINILOG_BACKEND_IMAGE_TAG` and `MINILOG_FRONTEND_IMAGE_TAG` in `.env` to pin both images to a release tag (for example, `v1.2.3`) or commit tag (`sha-<short-sha>`). Pull and start both services:
 
 ```sh
-docker compose up --build -d
+docker compose pull
+docker compose up -d
 docker compose ps
 ```
 
