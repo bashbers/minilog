@@ -14,7 +14,7 @@ chmod 600 .env
 openssl rand -base64 32
 ```
 
-Put the generated value in `.env` as `MINILOG_SETUP_TOKEN`. Set `MINILOG_PUBLIC_ORIGIN` to the exact origin caregivers will open, including a non-default port, and set the Household time zone. Published images default to the `latest` tag; set `MINILOG_BACKEND_IMAGE_TAG` and `MINILOG_FRONTEND_IMAGE_TAG` in `.env` to pin both images to a release tag (for example, `v1.2.3`) or commit tag (`sha-<short-sha>`). Pull and start both services:
+Put the generated value in `.env` as `MINILOG_SETUP_TOKEN`. Set `MINILOG_PUBLIC_ORIGIN` to the exact origin caregivers will open, including a non-default port, and set the Household time zone. Published images default to the `latest` tag; set `MINILOG_BACKEND_IMAGE_TAG` and `MINILOG_FRONTEND_IMAGE_TAG` in `.env` to pin both images to matching published tags (for example, a release tag such as `v1.2.3`). A `sha-<short-sha>` tag is only an example assumption; confirm the tag format against the publisher's release notes before using it. Pull and start both services:
 
 ```sh
 docker compose pull
@@ -193,18 +193,17 @@ Images are built from the reviewed source checkout; automatic unattended applica
 
 Migration failure restores the verified snapshot and keeps the API in maintenance mode so the restart policy cannot repeat the migration or create unbounded snapshots. It logs only a sanitized exception class and an operator-action marker. A failed first migration removes its incomplete database. The frontend polls the compatibility endpoint and shows maintenance or version-mismatch state rather than running against an incompatible contract.
 
-For the source-distributed release, upgrade from a clean checkout while preserving the existing `.env` and named volume:
+For a published-image deployment, upgrade while preserving the existing `.env` and named volume:
 
 ```sh
 docker compose exec api minilog-backup
-git fetch --tags
-git checkout <reviewed-release-tag>
-docker compose build
+# Set both image tag variables in .env to matching published tags.
+docker compose pull
 docker compose up -d
 docker compose ps
 ```
 
-Read the release notes before choosing the tag. Do not run `docker compose down --volumes` during an upgrade. Startup takes and verifies an additional pre-migration snapshot automatically whenever the schema revision changes. If the API fails to become healthy, it remains in maintenance without retrying the migration. Run `docker compose stop api`, inspect the sanitized lifecycle log, and follow the offline restore procedure above.
+Read the release notes before choosing image tags. The publisher's exact commit-tag format is not defined in this repository; use only tags confirmed by the publisher. Do not run `docker compose down --volumes` during an upgrade. Startup takes and verifies an additional pre-migration snapshot automatically whenever the schema revision changes. If the API fails to become healthy, it remains in maintenance without retrying the migration. Run `docker compose stop api`, inspect the sanitized lifecycle log, and follow the offline restore procedure above.
 
 ## Recovery and lockout
 
