@@ -1,23 +1,28 @@
-# Delivery checklist
+# Delivery procedure
 
-Use this checklist for repository changes that need delivery beyond the local worktree. Keep implementation, review, publication, CI, merge, and post-merge health as separate tracked handoffs.
+This is the single project procedure and delivery record. On the task card, record owner authorization, scope, base/candidate SHAs, same-worktree location, named review, publication, native checks, merge and post-merge health as those gates occur. Use existing native helper cards only for their assigned work; do not create an approval-confirmation card or duplicate read-only tracker.
 
 ## Intake and implementation
 
-- [ ] **Task/scope:** Record the owner-authorized task and explicit scope (`local-only`, `push-only`, `PR`, or `merge`). A dashboard/native `local-only` default is not owner authorization. Have the Orchestrator verify the downstream task graph before implementation; if authorization or graph is missing, stop and block for intake.
-- [ ] **Base/head:** Fetch `origin/master`, record its full SHA as the base, and check current repository files/workflows for an equivalent change before editing. Record the worktree, branch, and eventual full candidate SHA.
-- [ ] **Review:** In the same worktree, ask an independent named Reviewer to review the exact candidate SHA and base. Do not publish until the Reviewer approves that exact SHA.
+- **Task/scope:** Before dispatch, record the owner-authorized scope exactly once (`local-only`, `push-only`, `PR`, or `merge`). Dashboard defaults are not authorization. The Orchestrator validates the requested downstream graph, available capabilities, and required native review/publication/CI/rollout lanes before release. Missing prerequisites are typed blockers, not a manual repeated graph-stamp exercise.
+- **Base/head:** Fetch and pin live `origin/master`; inspect current repository files and workflows for equivalents. Record base SHA, branch, and worktree on the source task. Preserve unrelated work. Decompose only genuinely independent engineering scope; each child must have explicit acceptance criteria and dependencies.
+- **Implementation/recovery:** Keep implementation in its assigned task, worktree, and phase. A prerequisite blocker or stale base is recovered as a typed prerequisite: resume the same original card, worktree, and implementer; preserve its current review/delivery phase and existing commits. For stale base, fetch and normally merge the new master base, resolve only scoped conflicts, rerun validation, and review the new candidate SHA. Do not restart as an unrelated card or silently replace a candidate.
 
-## Delivery gates
+## Review and delivery gates
 
-- [ ] **Approval:** Record reviewer identity, approved full SHA, base SHA, branch/worktree, and independent validation evidence. If the branch becomes stale relative to live `master`, fetch and integrate the new base with a normal merge, resolve only scoped conflicts, create a new candidate SHA, and request a fresh review.
-- [ ] **PR:** Developer publishes only the exact approved SHA to the authorized feature ref and opens the authorized PR. Read back the remote ref and PR head to confirm exact SHA, repository, and target.
-- [ ] **Checks:** `cicd` runs/validates native required checks against the exact PR head. Keep delivery tracking open while checks are pending or failing; do not treat implementation Done or local review approval as delivery.
-- [ ] **Merge:** Only the Orchestrator performs an explicitly authorized merge after exact-head checks pass. Verify the resulting master commit and required master push checks.
-- [ ] **Default health:** Confirm the default branch and required production/repository health checks are green after merge; report any remaining failure as undelivered.
+1. **Review:** commit the implementation locally. Request independent review from a named Reviewer on the same task and worktree, naming the exact full candidate SHA and base SHA. Include the branch, absolute worktree, and actual test evidence. No push before approval of that exact SHA. A changed candidate requires fresh review.
+2. **Publish:** only the authorized Developer publishes the exact independently approved SHA to the authorized feature ref and opens the PR. Read back repository, remote ref, PR base and PR head; they must match the approved target and SHA. Never substitute another commit.
+3. **Native checks:** `cicd` checks the exact PR head using GitHub's native required checks. Keep the delivery record open while any required check is pending or failing. Do not replace live required protection with a static job list.
+4. **Merge:** only the Orchestrator performs the explicitly authorized protected merge after fresh readbacks of policy/authorization, exact PR head, base, and passing native checks. Do not force-push, bypass protection, alter settings/protections, or place credentials/secrets in PR code. After merge, read back the resulting master commit, required master-push checks, and default health. Implementation completion or review approval alone is not delivery.
 
-## Recovery
+## Narrow hosted-only validation lane
 
-- **Missing downstream graph:** Do not infer publication, CI, merge, or delivery responsibilities. Stop before implementation and block for the Orchestrator to verify/create the task graph and confirm owner scope.
-- **Stale base:** Re-fetch live `origin/master`; merge it normally into the same worktree, preserve existing commits, resolve scoped conflicts, rerun tests, and request review of the new exact SHA. Never publish an approval for an older head.
-- **Missing approval or mismatched SHA:** Keep the delivery task open; obtain review/publication handoff for the exact current SHA. Do not substitute a newer or different commit silently.
+The owner-approved target policy permits a pre-review hosted validation push only to an isolated same-repository draft feature ref, for the exact candidate and base, using a pre-reviewed trusted, secret-free workflow. It must not expose publish/deploy credentials or perform protected writes/settings changes. This policy is not permission to bypass the current runtime's native write gate: do not exercise a pre-review push in this task, and never work around an active no-push restriction. Final implementation approval remains pending until hosted checks succeed and an independent Reviewer approves the exact candidate.
+
+A candidate workflow cannot establish its own trust merely by claiming it is trusted; use a workflow reviewed as trusted before the candidate is run. Reuse trusted GitHub-hosted CI; no custom attestation service. Keep Docker smoke secret-free. If no local Docker/Podman daemon is available, report hosted runtime validation as pending rather than claiming success or installing privileged runtime tooling.
+
+## Typed recovery
+
+- **Missing authorization, graph, capability, or reviewer:** block the existing task with the specific missing prerequisite and evidence. Resume it in place after Orchestrator intake repair; do not create a duplicate acknowledgment card.
+- **Stale base or changed candidate:** update the base and candidate on the same branch/worktree, preserve prior commits, rerun affected tests, then obtain fresh review and downstream readbacks for the new exact SHA.
+- **Failed/pending hosted checks or post-merge health:** keep the existing scope-aware delivery record open and route only the failing gate to its existing helper lane. Report remaining runtime checks as pending; never represent them as passed.

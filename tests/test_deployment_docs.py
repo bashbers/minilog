@@ -36,24 +36,22 @@ class DeploymentDocumentationTests(unittest.TestCase):
         self.assertIn("never run `down --volumes`", deployment)
         self.assertIn("minilog-data", deployment)
 
-    def test_repository_workflow_guard_links_actionable_delivery_checklist(self):
+    def test_repository_workflow_guard_points_to_canonical_delivery_procedure(self):
         guard = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
-        checklist = (ROOT / "docs/DELIVERY.md").read_text(encoding="utf-8")
-        self.assertIn("Dashboard/native local-only defaults are not owner authorization", guard)
-        self.assertIn("Orchestrator verify the downstream task graph", guard)
-        self.assertIn("fetch and pin live `origin/master`", guard)
-        self.assertIn("same worktree", guard)
-        self.assertIn("`cicd` verifies the exact PR head", guard)
-        self.assertIn("only the Orchestrator merges", guard)
-        self.assertIn("Implementation Done is not delivered", guard)
+        procedure = (ROOT / "docs/DELIVERY.md").read_text(encoding="utf-8")
         self.assertIn("docs/DELIVERY.md", guard)
-        self.assertIn("Task/scope", checklist)
-        self.assertIn("owner-authorized task", checklist)
-        self.assertIn("local-only", checklist)
+        self.assertIn("owner authorization", guard)
+        self.assertIn("same worktree", guard)
+        self.assertIn("cicd", guard)
+        self.assertIn("only the Orchestrator", guard)
+        self.assertIn("Implementation Done is not delivered", guard)
+        for phrase in ("Task/scope", "Base/head", "Review", "Publish", "Native checks", "Merge",
+                       "Default health", "typed recovery", "draft feature ref", "hosted checks succeed",
+                       "no custom attestation service"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase.lower(), procedure.lower())
         self.assertIn("credentials", guard)
-        for checklist_item in ("Base/head", "Review", "Approval", "PR", "Checks", "Merge", "Default health", "Missing downstream graph", "Stale base"):
-            with self.subTest(checklist_item=checklist_item):
-                self.assertIn(checklist_item, checklist)
+        self.assertIn("settings", guard)
 
 
 if __name__ == "__main__":

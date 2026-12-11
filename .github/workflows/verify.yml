@@ -2,6 +2,8 @@ name: Verify
 
 on:
   push:
+    branches:
+      - master
   pull_request:
 
 permissions:
@@ -68,11 +70,12 @@ jobs:
         with:
           node-version: "22.13"
       - name: Install frontend dependencies
+        id: frontend-deps
         run: npm exec --yes --package=pnpm@11.19.0 -- pnpm --dir frontend install --frozen-lockfile
-      - name: Run typecheck and build target
-        run: npm exec --yes --package=pnpm@11.19.0 -- sh -c 'make frontend-build'
-      - name: Run production build independently
-        if: always()
+      - name: Run typecheck
+        run: npm exec --yes --package=pnpm@11.19.0 -- pnpm --dir frontend typecheck
+      - name: Run production build
+        if: always() && steps.frontend-deps.outcome == 'success'
         run: npm exec --yes --package=pnpm@11.19.0 -- pnpm --dir frontend build
 
   frontend-e2e:
@@ -108,7 +111,8 @@ jobs:
             until
               api_id=$(docker compose ps -q api) &&
               web_id=$(docker compose ps -q web) &&
-              [ -n "$api_id" ] && [ -n "$web_id" ] &&
+              [ -n "$api_id" ] &&
+              [ -n "$web_id" ] &&
               [ "$(docker inspect --format="{{.State.Health.Status}}" "$api_id")" = healthy ] &&
               [ "$(docker inspect --format="{{.State.Health.Status}}" "$web_id")" = healthy ]
             do
@@ -133,4 +137,4 @@ jobs:
         with:
           python-version: "3.13"
       - name: Run credential-free publication-control fixtures
-        run: python -m unittest tests.test_docker_publish tests.test_deployment_docs -v
+        run: python -m unittest tests.test_docker_publish tests.test_deployment_docs tests.test_delivery_policy -v

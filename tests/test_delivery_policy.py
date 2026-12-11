@@ -1,0 +1,94 @@
+import pathlib
+import re
+import subprocess
+import sys
+import unittest
+
+
+ROOT = pathlib.Path(__file__).parents[1]
+VERIFY = ROOT / ".github/workflows/verify.yml"
+
+
+class DeliveryWorkflowTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.workflow = VERIFY.read_text(encoding="utf-8")
+        cls.delivery = (ROOT / "docs/DELIVERY.md").read_text(encoding="utf-8")
+        cls.agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+
+    def test_verify_covers_pull_requests_and_master_pushes_only(self):
+        self.assertRegex(self.workflow, r"(?ms)^on:\n  push:\n    branches:\n      - master\n  pull_request:\n")
+        self.assertNotRegex(self.workflow, r"(?ms)^  push:\s*(?:\n\s+branches:\n\s+- \*|\n\s+branches-ignore:)")
+
+    def test_all_existing_required_job_names_and_ids_are_stable(self):
+        expected = {
+            "contract": "API contract",
+            "backend": "Backend tests",
+            "frontend-unit": "Frontend unit tests",
+            "frontend-build": "Frontend typecheck and build",
+            "frontend-e2e": "Mocked Chromium end-to-end",
+            "docker-compose-smoke": "Docker Compose smoke",
+            "docker-publish-planner": "Docker publish planner tests",
+        }
+        for job, display_name in expected.items():
+            with self.subTest(job=job):
+                self.assertRegex(self.workflow, rf"(?m)^  {re.escape(job)}:\n    name: {re.escape(display_name)}$")
+
+    def test_verify_is_read_only_secret_free_and_keeps_all_validations(self):
+        self.assertIn("permissions:\n  contents: read", self.workflow)
+        self.assertNotRegex(self.workflow, r"(?i)secrets\.|DOCKERHUB_(?:TOKEN|USERNAME)|\bGH_TOKEN\b|permissions:\n\s+contents:\s+write")
+        for marker in ("make contract", "make backend-test", "make frontend-test", "make frontend-e2e",
+                       "docker compose build api", "docker compose build web", "frontend/scripts/compose-smoke.sh",
+                       "tests.test_docker_publish tests.test_deployment_docs"):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, self.workflow)
+
+    def test_frontend_typecheck_and_production_build_each_run_once(self):
+        section = self.workflow.split("  frontend-build:\n", 1)[1].split("\n  frontend-e2e:\n", 1)[0]
+        self.assertEqual(len(re.findall(r"(?m)^      - name: Run typecheck\b", section)), 1)
+        self.assertEqual(len(re.findall(r"(?m)^      - name: Run production build\b", section)), 1)
+        self.assertIn("pnpm --dir frontend typecheck", section)
+        self.assertIn("if: always()", section)
+        self.assertIn("pnpm --dir frontend build", section)
+        self.assertNotIn("make frontend-build", section)
+
+    def test_publication_workflow_keeps_protected_cli_separate_from_verify(self):
+        publisher = (ROOT / ".github/workflows/publish-dockerhub.yml").read_text(encoding="utf-8")
+        self.assertIn("workflows: [Verify]", publisher)
+        self.assertIn("branches: [master]", publisher)
+        self.assertIn("python3 -m scripts.docker_publish --sha \"$SOURCE_SHA\" --current-master \"$current_master\"", publisher)
+        self.assertNotIn("DOCKERHUB_", self.workflow)
+        self.assertIn("docker-publish-planner", self.workflow)
+        help_result = subprocess.run(
+            [sys.executable, "-m", "scripts.docker_publish", "--help"],
+            cwd=ROOT, capture_output=True, text=True, check=True,
+        )
+        for option in ("--sha", "--current-master", "--repository", "--event", "--branch",
+                       "--conclusion", "--workflow-path", "--successful-jobs"):
+            with self.subTest(option=option):
+                self.assertIn(option, help_result.stdout)
+
+    def test_all_release_and_delivery_policy_is_canonical_and_typed(self):
+        for phrase in (
+            "owner authorization, scope", "validates the requested downstream graph, available capabilities",
+            "same task and worktree", "original card", "typed prerequisite",
+            "independent review from a named reviewer", "exact full candidate sha", "authorized developer publishes",
+            "native required checks", "only the orchestrator", "fresh readbacks",
+            "github-hosted", "draft feature ref", "trusted, secret-free workflow",
+            "hosted checks succeed", "publish/deploy credentials",
+            "No push before approval", "Docker",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase.lower(), self.delivery.lower())
+        self.assertIn("candidate workflow cannot establish its own trust", self.delivery.lower())
+        self.assertIn("no custom attestation service", self.delivery.lower())
+
+    def test_agents_is_a_small_pointer_and_keeps_irreducible_authority_rules(self):
+        self.assertLessEqual(len(self.agents.splitlines()), 12)
+        for phrase in ("docs/DELIVERY.md", "owner authorization", "credentials", "settings"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase.lower(), self.agents.lower())
+
+
+if __name__ == "__main__":
+    unittest.main()
