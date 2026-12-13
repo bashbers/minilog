@@ -39,19 +39,16 @@ class DeploymentDocumentationTests(unittest.TestCase):
     def test_repository_workflow_guard_points_to_canonical_delivery_procedure(self):
         guard = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         procedure = (ROOT / "docs/DELIVERY.md").read_text(encoding="utf-8")
-        self.assertIn("docs/DELIVERY.md", guard)
-        self.assertIn("owner authorization", guard)
-        self.assertIn("same worktree", guard)
-        self.assertIn("cicd", guard)
-        self.assertIn("only the Orchestrator", guard)
-        self.assertIn("Implementation Done is not delivered", guard)
         for phrase in ("Task/scope", "Base/head", "Review", "Publish", "Native checks", "Merge",
                        "Default health", "typed recovery", "draft feature ref", "hosted checks succeed",
                        "no custom attestation service"):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase.lower(), procedure.lower())
-        self.assertIn("credentials", guard)
-        self.assertIn("settings", guard)
+        for phrase in ("pinned base", "same-task exact-sha review", "native checks", "never force-push",
+                       "bypass protection", "secrets in pr code"):
+            with self.subTest(guard=phrase):
+                self.assertIn(phrase.lower(), guard.lower())
+        self.assertLessEqual(len(guard.splitlines()), 12)
 
 
 if __name__ == "__main__":

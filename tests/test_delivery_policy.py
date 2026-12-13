@@ -76,7 +76,10 @@ class DeliveryWorkflowTests(unittest.TestCase):
             "native required checks", "only the orchestrator", "fresh readbacks",
             "github-hosted", "draft feature ref", "trusted, secret-free workflow",
             "hosted checks succeed", "publish/deploy credentials",
-            "No push before approval", "Docker",
+            "this document is the canonical project procedure",
+            "scope-aware kanban task card is the authoritative delivery record",
+            "No pre-review push outside the narrow hosted-only validation lane",
+            "Docker",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase.lower(), self.delivery.lower())

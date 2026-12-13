@@ -1,6 +1,6 @@
 # Delivery procedure
 
-This is the single project procedure and delivery record. On the task card, record owner authorization, scope, base/candidate SHAs, same-worktree location, named review, publication, native checks, merge and post-merge health as those gates occur. Use existing native helper cards only for their assigned work; do not create an approval-confirmation card or duplicate read-only tracker.
+This document is the canonical project procedure; the scope-aware Kanban task card is the authoritative delivery record. Record owner authorization, scope, base/candidate SHAs, same-worktree location, named review, publication, native checks, merge and post-merge health on that card as gates occur. Use existing native helper cards only for their assigned work; do not create an approval-confirmation card or duplicate read-only tracker.
 
 ## Intake and implementation
 
@@ -10,7 +10,7 @@ This is the single project procedure and delivery record. On the task card, reco
 
 ## Review and delivery gates
 
-1. **Review:** commit the implementation locally. Request independent review from a named Reviewer on the same task and worktree, naming the exact full candidate SHA and base SHA. Include the branch, absolute worktree, and actual test evidence. No push before approval of that exact SHA. A changed candidate requires fresh review.
+1. **Review:** commit the implementation locally. Request independent review from a named Reviewer on the same task and worktree, naming the exact full candidate SHA and base SHA. Include the branch, absolute worktree, and actual test evidence. In the normal delivery lane, do not push before approval of that exact SHA. No pre-review push outside the narrow hosted-only validation lane is allowed. A changed candidate requires fresh review. The only pre-review exception is the narrow hosted-only validation lane below; it does not count as publication or implementation approval.
 2. **Publish:** only the authorized Developer publishes the exact independently approved SHA to the authorized feature ref and opens the PR. Read back repository, remote ref, PR base and PR head; they must match the approved target and SHA. Never substitute another commit.
 3. **Native checks:** `cicd` checks the exact PR head using GitHub's native required checks. Keep the delivery record open while any required check is pending or failing. Do not replace live required protection with a static job list.
 4. **Merge:** only the Orchestrator performs the explicitly authorized protected merge after fresh readbacks of policy/authorization, exact PR head, base, and passing native checks. Do not force-push, bypass protection, alter settings/protections, or place credentials/secrets in PR code. After merge, read back the resulting master commit, required master-push checks, and default health. Implementation completion or review approval alone is not delivery.
