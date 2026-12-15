@@ -151,10 +151,12 @@ test("unauthenticated session polling preserves first-owner setup values for two
   const setupToken = await screen.findByLabelText("Setup token");
   const username = screen.getByRole("textbox", { name: "Username" });
   const displayName = screen.getByRole("textbox", { name: "Your name" });
+  const householdName = screen.getByRole("textbox", { name: "Household name" });
   const password = screen.getByLabelText("Password");
   fireEvent.change(setupToken, { target: { value: "a-valid-setup-token-long-enough" } });
   fireEvent.change(username, { target: { value: "first-owner" } });
   fireEvent.change(displayName, { target: { value: "First Owner" } });
+  fireEvent.change(householdName, { target: { value: "The First Home" } });
   fireEvent.change(password, { target: { value: "a sufficiently long password" } });
   await new Promise((resolve) => window.setTimeout(resolve, 100));
   const initialSessionChecks = calls.filter(({ path }) => path === "/sessions/current").length;
@@ -164,9 +166,12 @@ test("unauthenticated session polling preserves first-owner setup values for two
   expect(screen.getByLabelText("Setup token")).toBe(setupToken);
   expect(screen.getByRole("textbox", { name: "Username" })).toBe(username);
   expect(screen.getByRole("textbox", { name: "Your name" })).toBe(displayName);
+  expect(screen.getByRole("textbox", { name: "Household name" })).toBe(householdName);
   expect(screen.getByLabelText("Password")).toBe(password);
   expect((setupToken as HTMLInputElement).value).toBe("a-valid-setup-token-long-enough");
   expect((username as HTMLInputElement).value).toBe("first-owner");
+  expect((displayName as HTMLInputElement).value).toBe("First Owner");
+  expect((householdName as HTMLInputElement).value).toBe("The First Home");
   expect((password as HTMLInputElement).value).toBe("a sufficiently long password");
   expect(calls.filter(({ path }) => path === "/sessions/current")).toHaveLength(initialSessionChecks);
 
