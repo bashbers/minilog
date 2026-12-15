@@ -49,7 +49,9 @@ function SessionGate() {
     queryKey: ["me"],
     queryFn: api.me,
     retry: false,
-    refetchInterval: 5_000,
+    refetchInterval: (query) => query.state.error instanceof ApiError && query.state.error.status === 401
+      ? false
+      : 5_000,
   });
   const sessionInvalid = setup.data?.setup_required === true
     || (me.error instanceof ApiError && me.error.status === 401);
