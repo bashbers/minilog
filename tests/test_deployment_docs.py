@@ -39,12 +39,13 @@ class DeploymentDocumentationTests(unittest.TestCase):
     def test_repository_workflow_guard_points_to_canonical_delivery_procedure(self):
         guard = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         procedure = (ROOT / "docs/DELIVERY.md").read_text(encoding="utf-8")
-        for phrase in ("Task/scope", "Base/head", "Review", "Publish", "Native checks", "Merge",
+        for phrase in ("Task/intake", "Base/head", "Review", "Publish", "Native checks", "Merge",
                        "Default health", "typed recovery", "draft feature ref", "hosted checks succeed",
                        "no custom attestation service"):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase.lower(), procedure.lower())
-        for phrase in ("pinned base", "same-task exact-sha review", "native checks", "never force-push",
+        for phrase in ("pinned base", "named independent exact-head review", "native checks", "never force-push",
+                       "native CI acceptance on the same card", "Orchestrator protected merge and verified green master",
                        "bypass protection", "secrets in pr code"):
             with self.subTest(guard=phrase):
                 self.assertIn(phrase.lower(), guard.lower())
