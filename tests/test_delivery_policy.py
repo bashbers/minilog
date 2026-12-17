@@ -130,6 +130,11 @@ class DeliveryWorkflowTests(unittest.TestCase):
             "preconditions": (section("## Preconditions for safe publication and completion", "## Legacy review and delivery gates"), (
                 "independently pre-reviewed, trusted, secret-free effective workflow",
                 "A candidate workflow cannot establish its own trust",
+                "At intake, and again immediately before Reviewer completion, the Orchestrator must verify and record that no integration-dependent task can be promoted by this source card becoming Done",
+                "inspect existing downstream dependencies and dispatch state",
+                "prohibit linking or dispatching integration-dependent work from this PR card",
+                "keep such work undispatched until authorized merge and verified post-merge master health",
+                "Any alternative hold must be independently validated as effective and race-safe against automatic promotion and dispatch, and remain effective through completion and missed-event reconciliation",
                 "If isolation cannot be guaranteed", "do not complete the PR card; stop and escalate",
                 "It does not govern newly issued Minilog repository changes",
             )),
@@ -169,6 +174,31 @@ class DeliveryWorkflowTests(unittest.TestCase):
             with self.subTest(legacy_substituted_for=name):
                 with self.assertRaises(AssertionError):
                     self.assert_safeguards(legacy, sections[name][1])
+
+    def test_isolation_safeguards_reject_substantive_regressions(self):
+        original = self.delivery
+        paragraph = next(
+            paragraph for paragraph in original.split("\n\n")
+            if paragraph.startswith("At intake, and again immediately before Reviewer completion")
+        )
+        mutations = {
+            "generic fail-closed only": (paragraph, "If isolation cannot be guaranteed, do not complete the PR card; stop and escalate."),
+            "both checkpoints": ("At intake, and again immediately before Reviewer completion", "At intake"),
+            "dependency and dispatch inspection": ("inspect existing downstream dependencies and dispatch state, ", ""),
+            "linking and dispatch prohibition": ("prohibit linking or dispatching integration-dependent work from this PR card, ", ""),
+            "hold through health": ("keep such work undispatched until authorized merge and verified post-merge master health", "keep such work undispatched until completion"),
+            "validated race-safe hold": ("Any alternative hold must be independently validated as effective and race-safe against automatic promotion and dispatch, and remain effective through completion and missed-event reconciliation.", "Any alternative hold may be used."),
+        }
+        for name, (old, new) in mutations.items():
+            with self.subTest(mutation=name):
+                self.assertEqual(original.count(old), 1)
+                self.delivery = original.replace(old, new, 1)
+                try:
+                    text, safeguards = self.policy_sections()["preconditions"]
+                    with self.assertRaises(AssertionError):
+                        self.assert_safeguards(text, safeguards)
+                finally:
+                    self.delivery = original
 
     def test_agents_is_a_small_pointer_and_keeps_irreducible_authority_rules(self):
         self.assertLessEqual(len(self.agents.splitlines()), 12)
